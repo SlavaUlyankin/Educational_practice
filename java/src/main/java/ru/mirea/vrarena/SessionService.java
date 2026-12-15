@@ -19,19 +19,30 @@ public final class SessionService {
         Instant now=clock.instant();b.attachSession(s.id);s.start(now);return now.plus(Duration.ofMinutes(s.durationMin));
     }
     public TimeResult timeState(Session s,int warnMin){
+        return timeState(s.status(), s.startedAt(), s.durationMin, warnMin, clock.instant());
+    }
+    static TimeResult timeState(SessionStatus status, Instant startedAt, int durationMin, int warnMin, Instant now) {
         if(warnMin<0) throw new IllegalArgumentException("warnMin");
-        if(s.status()==SessionStatus.PREPARED) return new TimeResult(TimeState.NOT_STARTED,0,0);
-        if(s.status()==SessionStatus.COMPLETED) return new TimeResult(TimeState.COMPLETED,0,0);
-        Instant now=clock.instant();if(now.isBefore(s.startedAt())) throw new IllegalStateException("INVALID_TIME");
-        long seconds=Duration.between(now,s.startedAt().plus(Duration.ofMinutes(s.durationMin))).getSeconds();
-        if(seconds> (long)warnMin*60) return new TimeResult(TimeState.RUNNING,seconds/60,0);
-        if(seconds>0) return new TimeResult(TimeState.ENDING_SOON,seconds/60,0);
-        return new TimeResult(TimeState.TIME_UP,0,Math.floorDiv(-seconds,60));
+        if(status==SessionStatus.PREPARED) return new TimeResult(TimeState.NOT_STARTED,0,0);
+        if(status==SessionStatus.COMPLETED) return new TimeResult(TimeState.COMPLETED,0,0);
+        if(now.isBefore(startedAt)) throw new IllegalStateException("INVALID_TIME");
+        Instant plannedEnd = startedAt.plus(Duration.ofMinutes(durationMin));
+        if (now.isBefore(plannedEnd)) {
+            Duration remaining = Duration.between(now, plannedEnd);
+            TimeState state = remaining.compareTo(Duration.ofMinutes(warnMin)) > 0
+                    ? TimeState.RUNNING : TimeState.ENDING_SOON;
+            return new TimeResult(state, remaining.toMinutes(), 0);
+        }
+        return new TimeResult(TimeState.TIME_UP, 0, Duration.between(plannedEnd, now).toMinutes());
     }
     public FinishReport finish(Session s){
         Instant now=clock.instant();if(s.status()!=SessionStatus.IN_PROGRESS || !now.isAfter(s.startedAt())) throw new IllegalStateException("INVALID_STATE_OR_TIME");
-        Instant planned=s.startedAt().plus(Duration.ofMinutes(s.durationMin));
-        FinishReport report=new FinishReport(planned,now,Duration.between(s.startedAt(),now).toMinutes(),Math.max(0,Duration.between(planned,now).toMinutes()));
+        FinishReport report = finishReport(s.startedAt(), now, s.durationMin);
         s.finish(now);bookings.stream().filter(b->b.id==s.bookingId && Objects.equals(b.sessionId(),s.id) && b.status()==BookingStatus.CONFIRMED).forEach(b->b.setStatus(BookingStatus.COMPLETED));return report;
+    }
+    static FinishReport finishReport(Instant startedAt, Instant endedAt, int durationMin) {
+        Instant planned = startedAt.plus(Duration.ofMinutes(durationMin));
+        return new FinishReport(planned, endedAt, Duration.between(startedAt, endedAt).toMinutes(),
+                Math.max(0, Duration.between(planned, endedAt).toMinutes()));
     }
 }

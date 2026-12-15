@@ -10,7 +10,8 @@ import java.util.Objects;
 
 /** Проверка слотов, операции с бронью и журнал успешных изменений. */
 public final class BookingService {
-    private static final int NO_SHOW_WAIT_MIN=15, STEP_MIN=15, HORIZON_MIN=240, MAX_ALTERNATIVES=3;
+    static final int NO_SHOW_WAIT_MIN=15;
+    private static final int STEP_MIN=15, HORIZON_MIN=240, MAX_ALTERNATIVES=3;
     public enum SlotCode { OK, INVALID_INPUT, PLAYERS_OUT_OF_RANGE, IN_THE_PAST, NOT_ENOUGH_KITS, CONFLICT }
     public record SlotResult(SlotCode code, Long conflictId) { public boolean available(){ return code==SlotCode.OK; } }
     public record MoveResult(boolean success, SlotResult check, List<Instant> alternatives) { }
@@ -20,9 +21,8 @@ public final class BookingService {
     }
     public SlotResult checkSlot(Instant start,int duration,int players,Game game,Arena arena,Long excludeId) {
         Objects.requireNonNull(start);Objects.requireNonNull(game);Objects.requireNonNull(arena);
-        if(duration<=0 || players<1 || !arena.active()) return new SlotResult(SlotCode.INVALID_INPUT,null);
-        if(players<game.minPlayers() || players>game.maxPlayers() || players>arena.capacity()) return new SlotResult(SlotCode.PLAYERS_OUT_OF_RANGE,null);
-        if(start.isBefore(clock.instant())) return new SlotResult(SlotCode.IN_THE_PAST,null);
+        SlotCode inputCode = checkInput(start, duration, players, game, arena, clock.instant());
+        if (inputCode != SlotCode.OK) return new SlotResult(inputCode, null);
         long usable=kits.stream().filter(k->k.arenaId==arena.id() && k.isAvailableForIssue()).count();
         if(usable<players) return new SlotResult(SlotCode.NOT_ENOUGH_KITS,null);
         Instant end=start.plus(Duration.ofMinutes((long)duration+arena.prepMin()));
@@ -32,6 +32,26 @@ public final class BookingService {
             if(start.isBefore(bEnd) && b.start().isBefore(end)) return new SlotResult(SlotCode.CONFLICT,b.id);
         }
         return new SlotResult(SlotCode.OK,null);
+    }
+    static SlotCode checkInput(Instant start, int duration, int players, Game game, Arena arena, Instant now) {
+        if (duration <= 0 || players < 1 || !arena.active()) return SlotCode.INVALID_INPUT;
+        if (players < game.minPlayers() || players > game.maxPlayers() || players > arena.capacity())
+            return SlotCode.PLAYERS_OUT_OF_RANGE;
+        return start.isBefore(now) ? SlotCode.IN_THE_PAST : SlotCode.OK;
+    }
+
+    @FunctionalInterface
+    interface SlotAvailability<E extends Exception> {
+        boolean test(Instant candidate) throws E;
+    }
+
+    static <E extends Exception> List<Instant> findAlternatives(Instant start, SlotAvailability<E> available) throws E {
+        List<Instant> alternatives = new ArrayList<>();
+        for (int minutes = STEP_MIN; minutes <= HORIZON_MIN && alternatives.size() < MAX_ALTERNATIVES; minutes += STEP_MIN) {
+            Instant candidate = start.plus(Duration.ofMinutes(minutes));
+            if (available.test(candidate)) alternatives.add(candidate);
+        }
+        return List.copyOf(alternatives);
     }
     public Booking create(long clientId,Game game,Tariff tariff,Arena arena,Instant start,int players,BigDecimal prepaidAmount) {
         Objects.requireNonNull(tariff);Objects.requireNonNull(prepaidAmount);
@@ -55,12 +75,10 @@ public final class BookingService {
             return new MoveResult(true,new SlotResult(SlotCode.OK,null),List.of());
         SlotResult check=checkSlot(newStart,b.durationMin,b.players,game,target,b.id);
         if(!check.available()) {
-            List<Instant> alternatives=new ArrayList<>();
-            if(check.code()==SlotCode.CONFLICT) for(int minutes=STEP_MIN;minutes<=HORIZON_MIN && alternatives.size()<MAX_ALTERNATIVES;minutes+=STEP_MIN) {
-                Instant candidate=newStart.plus(Duration.ofMinutes(minutes));
-                if(checkSlot(candidate,b.durationMin,b.players,game,target,b.id).available()) alternatives.add(candidate);
-            }
-            return new MoveResult(false,check,List.copyOf(alternatives));
+            List<Instant> alternatives = check.code() == SlotCode.CONFLICT
+                    ? findAlternatives(newStart, candidate -> checkSlot(candidate,b.durationMin,b.players,game,target,b.id).available())
+                    : List.of();
+            return new MoveResult(false,check,alternatives);
         }
         Instant old=b.start();long oldArena=b.arenaId();b.reschedule(newStart,target.id());
         record(b,BookingEventType.RESCHEDULED,now,old,newStart,oldArena,target.id(),reason);

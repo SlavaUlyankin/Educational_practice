@@ -1,0 +1,74 @@
+Фактические результаты шага 3, 15 декабря 2026 года
+
+Полные тестовые методы и условия перечислены в этап5_шаг3.md.
+
+Java, Maven Surefire, PostgreSQL 18.4
+Tests run: 12, Failures: 2, Errors: 0, Skipped: 0
+T08a warningRemainsActiveUntilExactPlannedEnd
+19:01:59.500 по Москве, плановое окончание 19:02:00.000
+expected: <ENDING_SOON> but was: <TIME_UP>
+T08b runtimeOvertimeWholeMinutesMatchSavedReport
+19:02:59.500 по Москве, фактическое превышение 59,5 секунды
+expected: <0> but was: <1>
+
+T15. Фрагмент вывода операторских команд из отдельных процессов Java, перезапуска PostgreSQL и контрольного запроса psql.
+
+Схема PostgreSQL создана
+Схема PostgreSQL уже готова
+Демонстрационные справочники готовы
+Демонстрационные справочники готовы
+Площадки
+arena_id=1  name=Демо-площадка 1  capacity=6  prep_min=10  is_active=t
+arena_id=2  name=Демо-площадка 2  capacity=4  prep_min=10  is_active=t
+Игры
+game_id=1  title=Демо-игра  min_players=2  max_players=6
+Тарифы
+tariff_id=1  name=Демо 60 минут  game_id=1  duration_min=60  price_rub=500.0000000000000000  prepayment_required=f  is_active=t
+tariff_id=2  name=Демо 45 минут с предоплатой  game_id=1  duration_min=45  price_rub=400.0000000000000000  prepayment_required=t  is_active=t
+Клиенты
+client_id=1  full_name=Демонстрационный клиент
+Клиент 3 зарегистрирован
+Слот доступен. Комплекты [1, 2]
+Бронь 1: CONFIRMED
+Слот доступен. Комплекты [1, 2]
+Карточка брони
+booking_id=1  arena_id=1  client_id=3  start_at=2026-12-15 11:39:15  slot_end_at=2026-12-15 12:49:15  players_count=2  status=CONFIRMED  session_id=—
+Текущий резерв
+equipment_id=1
+equipment_id=2
+CONFLICT: пересечение с бронью 1
+Альтернативы: [2026-12-15 12:54:15, 2026-12-15 13:09:15, 2026-12-15 13:24:15]
+Сеанс 1: IN_PROGRESS, выдача [1, 2], плановое окончание 2026-12-15 12:39:15
+RUNNING, остаток 59 мин, превышение 0 мин
+Неисправность записана. Выдан новый комплект: 3
+COMPLETED, плановое окончание 2026-12-15 12:39:15, факт 2026-12-15 11:39:17, длительность 0 мин, превышение 0 мин
+Возврат комплектов: [2, 3]
+Комплект: SERVICING
+Комплект: AVAILABLE
+T15 POSTGRES RESTART
+waiting for server to shut down.... done
+server stopped
+waiting for server to start.... done
+server started
+Расписание
+booking_id=1  start_at=2026-12-15 11:39:15  slot_end_at=2026-12-15 12:49:15  client_id=3  players_count=2  status=COMPLETED  session_id=1
+COMPLETED, плановое окончание 2026-12-15 12:39:15, факт 2026-12-15 11:39:17, длительность 0 мин, превышение 0 мин
+История брони
+event_type=CREATED  changed_at=2026-12-15 11:39:04  old_start_at=—  new_start_at=2026-12-15 11:39:15  old_arena_id=—  new_arena_id=1  reason=Оформление брони
+Выдачи сеанса
+issue_id=1  equipment_id=1  issued_at=2026-12-15 11:39:15  returned_at=2026-12-15 11:39:16  return_condition=damaged
+issue_id=2  equipment_id=2  issued_at=2026-12-15 11:39:15  returned_at=2026-12-15 11:39:17  return_condition=ok
+issue_id=3  equipment_id=3  issued_at=2026-12-15 11:39:16  returned_at=2026-12-15 11:39:17  return_condition=damaged
+История комплекта
+changed_at=2026-12-15 11:39:15  old_status=AVAILABLE  new_status=ISSUED  comment=Выдан в сеанс
+changed_at=2026-12-15 11:39:17  old_status=ISSUED  new_status=RETURNED_PENDING  comment=Возврат из сеанса
+changed_at=2026-12-15 11:39:18  old_status=RETURNED_PENDING  new_status=SERVICING  comment=Зарядка
+changed_at=2026-12-15 11:39:18  old_status=SERVICING  new_status=AVAILABLE  comment=Обслуживание завершено
+ booking_id | booking_status | session_id | session_status | closed_issues | history_count
+------------+----------------+------------+----------------+---------------+---------------
+          1 | COMPLETED      |          1 | COMPLETED      |             3 |             1
+(1 row)
+
+T15_MANUAL_EXIT=0
+waiting for server to shut down.... done
+server stopped

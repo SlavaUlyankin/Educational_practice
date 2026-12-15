@@ -5,6 +5,11 @@ java/target/
 java/.m2/
 .idea/
 *.iml
+.env
+.env.local
+.pgpass
+pgdata/
+*.pgdump
 
 # Локальные служебные инструкции и одноразовые инструменты подготовки отчёта.
 AGENTS.md
@@ -21,6 +26,7 @@ docs/report/rendered/
 docs/report/*.pdf
 docs/report/*.docx
 !docs/report/Ульянкин_ВИ_ИКБО-30-24_Учебная_практика_этап4_оформление.docx
+!docs/report/Ульянкин_ВИ_ИКБО-30-24_Учебная_практика_этап5.docx
 
 # Промежуточные материалы отдельных этапов.
 docs/review_package.md

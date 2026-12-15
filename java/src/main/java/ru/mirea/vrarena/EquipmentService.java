@@ -13,15 +13,17 @@ public final class EquipmentService {
     public EquipmentService(Clock clock,List<EquipmentSet> kits,List<SessionEquipment> issues,List<EquipmentStatusLog> log){this.clock=Objects.requireNonNull(clock);this.kits=Objects.requireNonNull(kits);this.issues=Objects.requireNonNull(issues);this.log=Objects.requireNonNull(log);}
     public void changeStatus(EquipmentSet kit,EquipmentStatus target,String comment){
         Objects.requireNonNull(kit);Objects.requireNonNull(target);EquipmentStatus old=kit.status();
-        boolean allowed=switch(old){
+        if (!canTransition(old, target)) throw new IllegalStateException("INVALID_TRANSITION");
+        kit.setStatus(target);log.add(new EquipmentStatusLog(kit.id,old,target,clock.instant(),comment));
+    }
+    static boolean canTransition(EquipmentStatus old, EquipmentStatus target) {
+        return switch(old){
             case AVAILABLE -> Set.of(EquipmentStatus.ISSUED,EquipmentStatus.FAULTY).contains(target);
             case ISSUED -> Set.of(EquipmentStatus.RETURNED_PENDING,EquipmentStatus.FAULTY).contains(target);
             case RETURNED_PENDING -> Set.of(EquipmentStatus.SERVICING,EquipmentStatus.FAULTY).contains(target);
             case SERVICING -> Set.of(EquipmentStatus.AVAILABLE,EquipmentStatus.FAULTY).contains(target);
             case FAULTY -> target==EquipmentStatus.SERVICING;
         };
-        if(!allowed) throw new IllegalStateException("INVALID_TRANSITION");
-        kit.setStatus(target);log.add(new EquipmentStatusLog(kit.id,old,target,clock.instant(),comment));
     }
     public List<Long> issue(Session session){
         if(session.status()!=SessionStatus.PREPARED) throw new IllegalStateException("INVALID_STATE");

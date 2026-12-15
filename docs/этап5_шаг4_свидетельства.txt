@@ -1,0 +1,85 @@
+Повторный прогон шага 4, 15 декабря 2026 года
+
+PostgreSQL 18.4, pgJDBC 42.7.15, JBR 25.0.4, компиляция --release 17.
+
+T08a и T08b, границы предупреждения и окончания, сохранение буфера подготовки
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+STEP4_TARGETED_EXIT=0
+
+Общая сборка Java: 15 исходных тестов и 13 интеграционных
+Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+STEP4_FULL_JAVA_EXIT=0
+SHA-256 JAR: f02fdb188682bddfd16c81f78c803c3687fa9e15fffb6eb28a7839c9dc1ab560
+
+Прямая проверка SQL-схемы: 8 из 8. STEP4_SCHEMA_TEST_EXIT=0.
+Регрессии Python: 11 тестов и 84 кейса успешно.
+
+Контроль граничных значений в Python
+18:56:59.500000 RUNNING 0
+19:01:59.500000 ENDING_SOON 0
+19:02:00 TIME_UP 0
+19:02:59.500000 TIME_UP 0
+19:03:00 TIME_UP 1
+Python finish overtime: 0
+
+Фрагмент вывода сквозного прогона и проверки после перезапуска PostgreSQL
+STEP4 MANUAL START
+Схема PostgreSQL создана
+Схема PostgreSQL уже готова
+Демонстрационные справочники готовы
+Демонстрационные справочники готовы
+Площадки
+arena_id=1  name=Демо-площадка 1  capacity=6  prep_min=10  is_active=t
+arena_id=2  name=Демо-площадка 2  capacity=4  prep_min=10  is_active=t
+Игры
+game_id=1  title=Демо-игра  min_players=2  max_players=6
+Тарифы
+tariff_id=1  name=Демо 60 минут  game_id=1  duration_min=60  price_rub=500.0000000000000000  prepayment_required=f  is_active=t
+tariff_id=2  name=Демо 45 минут с предоплатой  game_id=1  duration_min=45  price_rub=400.0000000000000000  prepayment_required=t  is_active=t
+Клиенты
+client_id=1  full_name=Демонстрационный клиент
+Клиент 3 зарегистрирован
+Слот доступен. Комплекты [1, 2]
+Бронь 1: CONFIRMED
+Слот доступен. Комплекты [1, 2]
+Карточка брони
+booking_id=1  arena_id=1  client_id=3  start_at=2026-12-15 11:44:26  slot_end_at=2026-12-15 12:54:26  players_count=2  status=CONFIRMED  session_id=—
+Текущий резерв
+equipment_id=1
+equipment_id=2
+CONFLICT: пересечение с бронью 1
+Альтернативы: [2026-12-15 12:59:26, 2026-12-15 13:14:26, 2026-12-15 13:29:26]
+Сеанс 1: IN_PROGRESS, выдача [1, 2], плановое окончание 2026-12-15 12:44:26
+RUNNING, остаток 59 мин, превышение 0 мин
+Неисправность записана. Выдан новый комплект: 3
+COMPLETED, плановое окончание 2026-12-15 12:44:26, факт 2026-12-15 11:44:28, длительность 0 мин, превышение 0 мин
+Возврат комплектов: [2, 3]
+Комплект: SERVICING
+Комплект: AVAILABLE
+STEP4 POSTGRES RESTART
+waiting for server to shut down.... done
+server stopped
+waiting for server to start.... done
+server started
+Расписание
+booking_id=1  start_at=2026-12-15 11:44:26  slot_end_at=2026-12-15 12:54:26  client_id=3  players_count=2  status=COMPLETED  session_id=1
+COMPLETED, плановое окончание 2026-12-15 12:44:26, факт 2026-12-15 11:44:28, длительность 0 мин, превышение 0 мин
+История брони
+event_type=CREATED  changed_at=2026-12-15 11:44:15  old_start_at=—  new_start_at=2026-12-15 11:44:26  old_arena_id=—  new_arena_id=1  reason=Оформление брони
+Выдачи сеанса
+issue_id=1  equipment_id=1  issued_at=2026-12-15 11:44:26  returned_at=2026-12-15 11:44:27  return_condition=damaged
+issue_id=2  equipment_id=2  issued_at=2026-12-15 11:44:26  returned_at=2026-12-15 11:44:28  return_condition=ok
+issue_id=3  equipment_id=3  issued_at=2026-12-15 11:44:27  returned_at=2026-12-15 11:44:28  return_condition=damaged
+История комплекта
+changed_at=2026-12-15 11:44:26  old_status=AVAILABLE  new_status=ISSUED  comment=Выдан в сеанс
+changed_at=2026-12-15 11:44:28  old_status=ISSUED  new_status=RETURNED_PENDING  comment=Возврат из сеанса
+changed_at=2026-12-15 11:44:29  old_status=RETURNED_PENDING  new_status=SERVICING  comment=Зарядка
+changed_at=2026-12-15 11:44:29  old_status=SERVICING  new_status=AVAILABLE  comment=Обслуживание завершено
+ booking_id | booking_status | session_id | session_status | closed_issues | history_count
+------------+----------------+------------+----------------+---------------+---------------
+          1 | COMPLETED      |          1 | COMPLETED      |             3 |             1
+(1 row)
+
+STEP4_MANUAL_EXIT=0
+waiting for server to shut down.... done
+server stopped
